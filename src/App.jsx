@@ -1,122 +1,80 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import AdminView from './components/AdminView'
+import MenuView from './components/MenuView'
+import { DEFAULT_MENU } from './data/defaultMenu'
 
-function App() {
-  const [count, setCount] = useState(0)
+const STORAGE_KEY = 'mi-menu:data:v1'
+const ADMIN_PIN = import.meta.env.VITE_ADMIN_PIN || '1234'
+const MENU_ENDPOINT = import.meta.env.VITE_MENU_ENDPOINT || ''
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function loadInitialMenu() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return DEFAULT_MENU
+    const parsed = JSON.parse(raw)
+    if (parsed && Array.isArray(parsed.categories)) {
+      return parsed
+    }
+  } catch {
+    // Fallback al menú por defecto si localStorage no es accesible o está corrupto
+  }
+  return DEFAULT_MENU
 }
 
-export default App
+export default function App() {
+  //cambiando a true el useState de setAdmmin ves el admin
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [menu, setMenu] = useState(loadInitialMenu)
+
+  const handleUnlockAdmin = (enteredPin) => {
+    if (enteredPin === String(ADMIN_PIN)) {
+      setIsAdmin(true)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return true
+    }
+    return false
+  }
+
+  const handleSaveMenu = async (nextMenu) => {
+    let syncedRemote = false
+
+    // Preparado para conectar a un endpoint JSON externo (definir VITE_MENU_ENDPOINT en .env)
+    if (MENU_ENDPOINT) {
+      const response = await fetch(MENU_ENDPOINT, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextMenu),
+      })
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`)
+      }
+      syncedRemote = true
+    }
+
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextMenu))
+    } catch {
+      // Ignorar si el almacenamiento local está deshabilitado
+    }
+
+    setMenu(nextMenu)
+    return { syncedRemote }
+  }
+
+  const handleExitAdmin = () => {
+    setIsAdmin(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  if (isAdmin) {
+    return (
+      <AdminView
+        menu={menu}
+        onSaveMenu={handleSaveMenu}
+        onExitAdmin={handleExitAdmin}
+      />
+    )
+  }
+
+  return <MenuView menu={menu} onUnlockAdmin={handleUnlockAdmin} />
+}
