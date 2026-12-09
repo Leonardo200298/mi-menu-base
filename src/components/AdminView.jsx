@@ -185,7 +185,7 @@ function DishEditorForm({ initialValue, onSubmit, onCancel, submitLabel }) {
   )
 }
 
-export default function AdminView({ menu, onSaveMenu, onExitAdmin }) {
+export default function AdminView({ menu, onSaveMenu }) {
   const [draftMenu, setDraftMenu] = useState(() => structuredClone(menu))
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryDesc, setNewCategoryDesc] = useState('')
@@ -217,15 +217,36 @@ export default function AdminView({ menu, onSaveMenu, onExitAdmin }) {
       setSaveMessage(
         result?.syncedRemote
           ? 'Guardado y sincronizado con el endpoint JSON.'
-          : 'Cambios guardados en la carta.',
+          : 'Cambios guardados en vivo. Ya podés verlos en la vista Menú o descargar menu.json.',
       )
       setTimeout(() => {
         setSaveStatus((prev) => (prev === 'saved' ? 'idle' : prev))
-      }, 3000)
+      }, 3500)
     } catch {
       setSaveStatus('error')
       setSaveMessage('No se pudo guardar. Revisá la conexión e intentá otra vez.')
     }
+  }
+
+  const handleDownloadJson = () => {
+    const jsonContent = JSON.stringify(draftMenu, null, 2)
+    const blob = new Blob([jsonContent], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'menu.json'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+
+    setSaveStatus('saved')
+    setSaveMessage(
+      'Archivo menu.json descargado. Reemplazá public/menu.json antes de redesplegar.',
+    )
+    setTimeout(() => {
+      setSaveStatus((prev) => (prev === 'saved' ? 'idle' : prev))
+    }, 4000)
   }
 
   const handleAddCategory = (e) => {
@@ -330,14 +351,14 @@ export default function AdminView({ menu, onSaveMenu, onExitAdmin }) {
 
   return (
     <div className="min-h-screen bg-cream text-ink">
-      {/* Barra superior fija de administración */}
-      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-sm">
-        <div className="max-w-md mx-auto md:max-w-2xl px-4 py-3 flex items-center justify-between gap-3">
+      <div className="max-w-md mx-auto md:max-w-2xl px-4 py-6 space-y-6">
+        {/* Cabecera y acciones principales del editor */}
+        <header className="rounded-2xl border border-line bg-paper p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-block h-2 w-2 rounded-full bg-terracotta" />
               <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-terracotta">
-                Administración
+                Panel de Edición
               </span>
               {hasUnsavedChanges && (
                 <span className="rounded-full bg-terracotta-soft px-2 py-0.5 text-[10px] font-medium text-terracotta">
@@ -345,18 +366,32 @@ export default function AdminView({ menu, onSaveMenu, onExitAdmin }) {
                 </span>
               )}
             </div>
-            <h1 className="font-serif text-lg font-semibold text-ink truncate">
+            <h1 className="font-serif text-xl font-semibold text-ink truncate mt-0.5">
               Editor de Carta
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={onExitAdmin}
-              className="rounded-xl border border-line bg-cream px-3 py-2 text-xs font-medium text-ink hover:border-ink/40 transition-colors cursor-pointer"
+              onClick={handleDownloadJson}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-cream px-3 py-2 text-xs font-medium text-ink hover:border-ink/40 transition-all active:scale-[0.98] cursor-pointer"
             >
-              Volver al menú
+              <svg
+                className="h-3.5 w-3.5 text-muted"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Descargar menu.json</span>
             </button>
             <button
               type="button"
@@ -371,10 +406,8 @@ export default function AdminView({ menu, onSaveMenu, onExitAdmin }) {
                   : 'Guardar'}
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <div className="max-w-md mx-auto md:max-w-2xl px-4 py-6 space-y-6">
         {saveMessage && (
           <div
             role="status"

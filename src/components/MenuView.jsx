@@ -21,12 +21,9 @@ const getTagStyle = (tag) => {
 
 const EMPTY_CATEGORIES = []
 
-export default function MenuView({ menu, onUnlockAdmin, isPreview = false }) {
+export default function MenuView({ menu, isPreview = false }) {
   const [activeCategoryId, setActiveCategoryId] = useState('all')
   const [activeTag, setActiveTag] = useState('all')
-  const [showPinPrompt, setShowPinPrompt] = useState(false)
-  const [pinInput, setPinInput] = useState('')
-  const [pinError, setPinError] = useState(false)
 
   const categories = menu?.categories ?? EMPTY_CATEGORIES
 
@@ -56,20 +53,6 @@ export default function MenuView({ menu, onUnlockAdmin, isPreview = false }) {
       .filter((cat) => cat.items.length > 0 || (activeTag === 'all' && activeCategoryId === cat.id))
   }, [categories, activeCategoryId, activeTag])
 
-  const handlePinSubmit = (e) => {
-    e.preventDefault()
-    if (!onUnlockAdmin) return
-    const ok = onUnlockAdmin(pinInput.trim())
-    if (ok) {
-      setPinInput('')
-      setPinError(false)
-      setShowPinPrompt(false)
-    } else {
-      setPinError(true)
-      setPinInput('')
-    }
-  }
-
   return (
     <div className="min-h-full bg-cream text-ink">
       <div className="max-w-md mx-auto md:max-w-2xl px-4 py-8 md:py-10">
@@ -95,7 +78,7 @@ export default function MenuView({ menu, onUnlockAdmin, isPreview = false }) {
           <nav
             aria-label="Categorías del menú"
             className={`${
-              isPreview ? 'pt-5 pb-2' : 'sticky top-0 z-20 bg-cream/95 backdrop-blur-sm pt-4 pb-3 -mx-4 px-4 border-b border-line/70'
+              isPreview ? 'pt-5 pb-2' : 'sticky top-14 z-20 bg-cream/95 backdrop-blur-sm pt-4 pb-3 -mx-4 px-4 border-b border-line/70'
             }`}
           >
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
@@ -261,91 +244,12 @@ export default function MenuView({ menu, onUnlockAdmin, isPreview = false }) {
           )}
         </main>
 
-        {/* Footer con acceso discreto a AdminView */}
-        <footer className="mt-12 pt-6 border-t border-line text-center">
-          {menu?.footerNote && (
+        {/* Footer editorial */}
+        {menu?.footerNote && (
+          <footer className="mt-12 pt-6 border-t border-line text-center">
             <p className="text-[11px] text-muted leading-relaxed">{menu.footerNote}</p>
-          )}
-
-          {!isPreview && (
-            <div className="mt-4 flex flex-col items-center">
-              {!showPinPrompt ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowPinPrompt(true)
-                    setPinError(false)
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] text-muted/70 hover:text-ink hover:bg-paper transition-colors cursor-pointer"
-                  title="Acceso administración"
-                >
-                  <svg
-                    className="h-3 w-3"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    aria-hidden="true"
-                  >
-                    <rect x="4" y="11" width="16" height="9" rx="2" />
-                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                  </svg>
-                  <span>Gestión</span>
-                </button>
-              ) : (
-                <form
-                  onSubmit={handlePinSubmit}
-                  className="mt-1 w-full max-w-xs rounded-2xl border border-line bg-paper p-3.5 shadow-sm transition-all"
-                >
-                  <p className="text-[11px] font-medium text-ink mb-2">
-                    Ingresá el PIN de administración
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      autoFocus
-                      value={pinInput}
-                      onChange={(e) => {
-                        setPinInput(e.target.value)
-                        if (pinError) setPinError(false)
-                      }}
-                      placeholder="PIN"
-                      aria-label="PIN de administración"
-                      className={`w-full rounded-xl border bg-cream px-3 py-1.5 text-center text-sm tracking-[0.25em] text-ink outline-none transition-colors ${
-                        pinError
-                          ? 'border-red-400 focus:border-red-500'
-                          : 'border-line focus:border-terracotta'
-                      }`}
-                    />
-                    <button
-                      type="submit"
-                      className="shrink-0 rounded-xl bg-ink px-3.5 py-1.5 text-xs font-medium text-cream hover:bg-terracotta transition-colors cursor-pointer"
-                    >
-                      Entrar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowPinPrompt(false)
-                        setPinInput('')
-                        setPinError(false)
-                      }}
-                      className="shrink-0 rounded-xl px-2 py-1.5 text-xs text-muted hover:text-ink transition-colors cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                  {pinError && (
-                    <p className="mt-1.5 text-[11px] text-red-600">
-                      PIN incorrecto. Intentá nuevamente.
-                    </p>
-                  )}
-                </form>
-              )}
-            </div>
-          )}
-        </footer>
+          </footer>
+        )}
       </div>
     </div>
   )
