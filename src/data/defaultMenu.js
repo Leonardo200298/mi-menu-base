@@ -8,9 +8,14 @@ export const SUGGESTED_TAGS = [
 ]
 
 export const DEFAULT_MENU = {
+  slug: 'almacen-y-fuego',
   restaurantName: 'Almacén & Fuego',
   subtitle: 'Cocina de estación, brasa lenta y productos de cercanía',
   footerNote: 'Precios expresados en pesos argentinos · Consultar por opciones sin trazas',
+  locale: 'es-AR',
+  currency: 'ARS',
+  showDecimals: false,
+  theme: {},
   categories: [
     {
       id: 'cat-entradas',
