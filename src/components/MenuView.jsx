@@ -1,12 +1,5 @@
-import { useMemo, useState } from 'react'
-
-const formatPrice = (price) => {
-  const numeric = Number(price)
-  if (!Number.isFinite(numeric)) return '$0'
-  return `$${new Intl.NumberFormat('es-AR', {
-    maximumFractionDigits: 0,
-  }).format(numeric)}`
-}
+import { formatPrice } from '../domain/menuQueries'
+import { useMenuFilters } from '../hooks/useMenuFilters'
 
 const getTagStyle = (tag) => {
   const normalized = tag.trim().toLowerCase()
@@ -22,36 +15,17 @@ const getTagStyle = (tag) => {
 const EMPTY_CATEGORIES = []
 
 export default function MenuView({ menu, isPreview = false }) {
-  const [activeCategoryId, setActiveCategoryId] = useState('all')
-  const [activeTag, setActiveTag] = useState('all')
-
   const categories = menu?.categories ?? EMPTY_CATEGORIES
-
-  const availableTags = useMemo(() => {
-    const set = new Set()
-    for (const category of categories) {
-      for (const item of category.items ?? []) {
-        for (const tag of item.tags ?? []) {
-          if (tag && tag.trim()) set.add(tag.trim())
-        }
-      }
-    }
-    return Array.from(set)
-  }, [categories])
-
-  const filteredCategories = useMemo(() => {
-    return categories
-      .filter((cat) => activeCategoryId === 'all' || cat.id === activeCategoryId)
-      .map((cat) => ({
-        ...cat,
-        items: (cat.items ?? []).filter(
-          (item) =>
-            activeTag === 'all' ||
-            (item.tags ?? []).some((t) => t.toLowerCase() === activeTag.toLowerCase()),
-        ),
-      }))
-      .filter((cat) => cat.items.length > 0 || (activeTag === 'all' && activeCategoryId === cat.id))
-  }, [categories, activeCategoryId, activeTag])
+  const {
+    activeCategoryId,
+    setActiveCategoryId,
+    activeTag,
+    setActiveTag,
+    toggleTag,
+    availableTags,
+    filteredCategories,
+    resetFilters,
+  } = useMenuFilters(categories)
 
   return (
     <div className="min-h-full bg-cream text-ink">
@@ -126,7 +100,7 @@ export default function MenuView({ menu, isPreview = false }) {
                   <button
                     key={tag}
                     type="button"
-                    onClick={() => setActiveTag(activeTag === tag ? 'all' : tag)}
+                    onClick={() => toggleTag(tag)}
                     className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium border transition-all cursor-pointer ${
                       activeTag === tag
                         ? 'bg-terracotta text-paper border-terracotta'
@@ -152,10 +126,7 @@ export default function MenuView({ menu, isPreview = false }) {
               {(activeCategoryId !== 'all' || activeTag !== 'all') && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setActiveCategoryId('all')
-                    setActiveTag('all')
-                  }}
+                  onClick={resetFilters}
                   className="mt-4 inline-flex items-center rounded-full border border-line bg-paper px-4 py-1.5 text-xs font-medium text-ink hover:border-ink/40 transition-colors cursor-pointer"
                 >
                   Restablecer filtros

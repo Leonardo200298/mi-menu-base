@@ -1,3 +1,4 @@
+/** @type {string[]} */
 export const SUGGESTED_TAGS = [
   'Recomendado',
   'Sin TACC',
@@ -7,6 +8,7 @@ export const SUGGESTED_TAGS = [
   'De estación',
 ]
 
+/** @type {import('../types/menu').Menu} */
 export const DEFAULT_MENU = {
   restaurantName: 'Almacén & Fuego',
   subtitle: 'Cocina de estación, brasa lenta y productos de cercanía',

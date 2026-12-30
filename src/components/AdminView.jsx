@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
-import { SUGGESTED_TAGS } from '../data/defaultMenu'
+import { useState } from 'react'
+import { formatPrice } from '../domain/menuQueries'
+import { useMenuEditor } from '../hooks/useMenuEditor'
+import { downloadMenuJson } from '../services/menuExport'
+import DishEditorForm from './DishEditorForm'
 import MenuView from './MenuView'
-
-const createId = (prefix) =>
-  `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
 
 const EMPTY_DISH_FORM = {
   name: '',
@@ -12,181 +12,24 @@ const EMPTY_DISH_FORM = {
   tags: [],
 }
 
-function DishEditorForm({ initialValue, onSubmit, onCancel, submitLabel }) {
-  const [form, setForm] = useState(() => ({
-    name: initialValue?.name ?? '',
-    description: initialValue?.description ?? '',
-    price: initialValue?.price !== undefined ? String(initialValue.price) : '',
-    tags: initialValue?.tags ?? [],
-  }))
-  const [customTag, setCustomTag] = useState('')
-  const [error, setError] = useState('')
-
-  const toggleTag = (tag) => {
-    setForm((prev) => ({
-      ...prev,
-      tags: prev.tags.includes(tag)
-        ? prev.tags.filter((t) => t !== tag)
-        : [...prev.tags, tag],
-    }))
-  }
-
-  const handleAddCustomTag = () => {
-    const clean = customTag.trim()
-    if (!clean) return
-    if (!form.tags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
-      setForm((prev) => ({ ...prev, tags: [...prev.tags, clean] }))
-    }
-    setCustomTag('')
-  }
-
-  const handleSubmit = (e) => {
-    e.preventDefault()
-    const cleanName = form.name.trim()
-    const numericPrice = Number(form.price)
-    if (!cleanName) {
-      setError('El nombre del plato es obligatorio.')
-      return
-    }
-    if (!Number.isFinite(numericPrice) || numericPrice < 0 || form.price.trim() === '') {
-      setError('Ingresá un precio válido.')
-      return
-    }
-    onSubmit({
-      name: cleanName,
-      description: form.description.trim(),
-      price: Math.round(numericPrice),
-      tags: form.tags,
-    })
-  }
-
-  const allTagOptions = Array.from(new Set([...SUGGESTED_TAGS, ...form.tags]))
-
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-2xl border border-terracotta/35 bg-cream p-3.5 space-y-3"
-    >
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div>
-          <label className="block text-[11px] font-medium text-muted mb-1">
-            Nombre del plato *
-          </label>
-          <input
-            type="text"
-            value={form.name}
-            onChange={(e) => {
-              setForm((prev) => ({ ...prev, name: e.target.value }))
-              if (error) setError('')
-            }}
-            placeholder="Ej. Milanesa de bife de chorizo"
-            className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink outline-none focus:border-terracotta"
-          />
-        </div>
-        <div>
-          <label className="block text-[11px] font-medium text-muted mb-1">
-            Precio ($) *
-          </label>
-          <input
-            type="number"
-            min="0"
-            step="1"
-            inputMode="numeric"
-            value={form.price}
-            onChange={(e) => {
-              setForm((prev) => ({ ...prev, price: e.target.value }))
-              if (error) setError('')
-            }}
-            placeholder="14500"
-            className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink tabular-nums outline-none focus:border-terracotta"
-          />
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-[11px] font-medium text-muted mb-1">
-          Descripción
-        </label>
-        <textarea
-          rows={2}
-          value={form.description}
-          onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-          placeholder="Ingredientes, cocción o acompañamiento..."
-          className="w-full rounded-xl border border-line bg-paper px-3 py-2 text-xs text-ink outline-none focus:border-terracotta resize-none"
-        />
-      </div>
-
-      <div>
-        <span className="block text-[11px] font-medium text-muted mb-1.5">
-          Etiquetas
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          {allTagOptions.map((tag) => {
-            const active = form.tags.includes(tag)
-            return (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => toggleTag(tag)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-ink text-cream border-ink'
-                    : 'bg-paper text-muted border-line hover:border-ink/40'
-                }`}
-              >
-                {active ? `✓ ${tag}` : `+ ${tag}`}
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="mt-2 flex items-center gap-2">
-          <input
-            type="text"
-            value={customTag}
-            onChange={(e) => setCustomTag(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                handleAddCustomTag()
-              }
-            }}
-            placeholder="Otra etiqueta (ej. Nuevo)"
-            className="w-full rounded-xl border border-line bg-paper px-3 py-1.5 text-xs text-ink outline-none focus:border-terracotta"
-          />
-          <button
-            type="button"
-            onClick={handleAddCustomTag}
-            className="shrink-0 rounded-xl border border-line bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-ink/40 transition-colors cursor-pointer"
-          >
-            Agregar
-          </button>
-        </div>
-      </div>
-
-      {error && <p className="text-[11px] text-red-600">{error}</p>}
-
-      <div className="flex items-center justify-end gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-xl px-3 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors cursor-pointer"
-        >
-          Cancelar
-        </button>
-        <button
-          type="submit"
-          className="rounded-xl bg-terracotta px-4 py-1.5 text-xs font-medium text-paper hover:bg-ink transition-colors cursor-pointer"
-        >
-          {submitLabel}
-        </button>
-      </div>
-    </form>
-  )
-}
-
 export default function AdminView({ menu, onSaveMenu }) {
-  const [draftMenu, setDraftMenu] = useState(() => structuredClone(menu))
+  const {
+    draftMenu,
+    hasUnsavedChanges,
+    saveStatus,
+    saveMessage,
+    save,
+    notifyJsonDownloaded,
+    updateIdentity,
+    createCategory,
+    editCategory,
+    removeCategory,
+    reorderCategory,
+    createDish,
+    editDish,
+    removeDish,
+  } = useMenuEditor(menu, onSaveMenu)
+
   const [newCategoryName, setNewCategoryName] = useState('')
   const [newCategoryDesc, setNewCategoryDesc] = useState('')
   const [editingCategoryId, setEditingCategoryId] = useState(null)
@@ -200,73 +43,19 @@ export default function AdminView({ menu, onSaveMenu }) {
   )
   const [showGeneralInfo, setShowGeneralInfo] = useState(false)
 
-  const [saveStatus, setSaveStatus] = useState('idle') // 'idle' | 'saving' | 'saved' | 'error'
-  const [saveMessage, setSaveMessage] = useState('')
-
-  const hasUnsavedChanges = useMemo(
-    () => JSON.stringify(draftMenu) !== JSON.stringify(menu),
-    [draftMenu, menu],
-  )
-
-  const handleSave = async () => {
-    setSaveStatus('saving')
-    setSaveMessage('')
-    try {
-      const result = await onSaveMenu(draftMenu)
-      setSaveStatus('saved')
-      setSaveMessage(
-        result?.syncedRemote
-          ? 'Guardado y sincronizado con el endpoint JSON.'
-          : 'Cambios guardados en vivo. Ya podés verlos en la vista Menú o descargar menu.json.',
-      )
-      setTimeout(() => {
-        setSaveStatus((prev) => (prev === 'saved' ? 'idle' : prev))
-      }, 3500)
-    } catch {
-      setSaveStatus('error')
-      setSaveMessage('No se pudo guardar. Revisá la conexión e intentá otra vez.')
-    }
-  }
-
   const handleDownloadJson = () => {
-    const jsonContent = JSON.stringify(draftMenu, null, 2)
-    const blob = new Blob([jsonContent], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'menu.json'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
-
-    setSaveStatus('saved')
-    setSaveMessage(
-      'Archivo menu.json descargado. Reemplazá public/menu.json antes de redesplegar.',
-    )
-    setTimeout(() => {
-      setSaveStatus((prev) => (prev === 'saved' ? 'idle' : prev))
-    }, 4000)
+    downloadMenuJson(draftMenu)
+    notifyJsonDownloaded()
   }
 
   const handleAddCategory = (e) => {
     e.preventDefault()
-    const cleanName = newCategoryName.trim()
-    if (!cleanName) return
-    const id = createId('cat')
-    setDraftMenu((prev) => ({
-      ...prev,
-      categories: [
-        ...prev.categories,
-        {
-          id,
-          name: cleanName,
-          description: newCategoryDesc.trim(),
-          items: [],
-        },
-      ],
-    }))
-    setExpandedCats((prev) => ({ ...prev, [id]: true }))
+    const createdId = createCategory({
+      name: newCategoryName,
+      description: newCategoryDesc,
+    })
+    if (!createdId) return
+    setExpandedCats((prev) => ({ ...prev, [createdId]: true }))
     setNewCategoryName('')
     setNewCategoryDesc('')
   }
@@ -278,75 +67,24 @@ export default function AdminView({ menu, onSaveMenu }) {
   }
 
   const handleSaveCategoryEdit = (catId) => {
-    const cleanName = categoryDraft.name.trim()
-    if (!cleanName) return
-    setDraftMenu((prev) => ({
-      ...prev,
-      categories: prev.categories.map((c) =>
-        c.id === catId
-          ? { ...c, name: cleanName, description: categoryDraft.description.trim() }
-          : c,
-      ),
-    }))
+    const updated = editCategory(catId, categoryDraft)
+    if (!updated) return
     setEditingCategoryId(null)
   }
 
   const handleDeleteCategory = (catId) => {
-    setDraftMenu((prev) => ({
-      ...prev,
-      categories: prev.categories.filter((c) => c.id !== catId),
-    }))
+    removeCategory(catId)
     setConfirmDeleteCatId(null)
   }
 
-  const handleMoveCategory = (index, direction) => {
-    const target = index + direction
-    if (target < 0 || target >= draftMenu.categories.length) return
-    setDraftMenu((prev) => {
-      const next = [...prev.categories]
-      const [moved] = next.splice(index, 1)
-      next.splice(target, 0, moved)
-      return { ...prev, categories: next }
-    })
-  }
-
   const handleAddDish = (catId, dishPayload) => {
-    const newDish = { id: createId('dish'), ...dishPayload }
-    setDraftMenu((prev) => ({
-      ...prev,
-      categories: prev.categories.map((c) =>
-        c.id === catId ? { ...c, items: [...c.items, newDish] } : c,
-      ),
-    }))
+    createDish(catId, dishPayload)
     setAddingDishCatId(null)
   }
 
   const handleUpdateDish = (catId, dishId, dishPayload) => {
-    setDraftMenu((prev) => ({
-      ...prev,
-      categories: prev.categories.map((c) =>
-        c.id === catId
-          ? {
-              ...c,
-              items: c.items.map((item) =>
-                item.id === dishId ? { ...item, ...dishPayload } : item,
-              ),
-            }
-          : c,
-      ),
-    }))
+    editDish(catId, dishId, dishPayload)
     setEditingDish(null)
-  }
-
-  const handleDeleteDish = (catId, dishId) => {
-    setDraftMenu((prev) => ({
-      ...prev,
-      categories: prev.categories.map((c) =>
-        c.id === catId
-          ? { ...c, items: c.items.filter((item) => item.id !== dishId) }
-          : c,
-      ),
-    }))
   }
 
   return (
@@ -395,7 +133,7 @@ export default function AdminView({ menu, onSaveMenu }) {
             </button>
             <button
               type="button"
-              onClick={handleSave}
+              onClick={save}
               disabled={saveStatus === 'saving'}
               className="rounded-xl bg-ink px-4 py-2 text-xs font-medium text-cream hover:bg-terracotta disabled:opacity-60 transition-all active:scale-[0.98] cursor-pointer"
             >
@@ -448,9 +186,7 @@ export default function AdminView({ menu, onSaveMenu }) {
                 <input
                   type="text"
                   value={draftMenu.restaurantName}
-                  onChange={(e) =>
-                    setDraftMenu((prev) => ({ ...prev, restaurantName: e.target.value }))
-                  }
+                  onChange={(e) => updateIdentity({ restaurantName: e.target.value })}
                   className="w-full rounded-xl border border-line bg-cream px-3 py-2 text-xs text-ink outline-none focus:border-terracotta"
                 />
               </div>
@@ -461,9 +197,7 @@ export default function AdminView({ menu, onSaveMenu }) {
                 <input
                   type="text"
                   value={draftMenu.subtitle}
-                  onChange={(e) =>
-                    setDraftMenu((prev) => ({ ...prev, subtitle: e.target.value }))
-                  }
+                  onChange={(e) => updateIdentity({ subtitle: e.target.value })}
                   className="w-full rounded-xl border border-line bg-cream px-3 py-2 text-xs text-ink outline-none focus:border-terracotta"
                 />
               </div>
@@ -474,9 +208,7 @@ export default function AdminView({ menu, onSaveMenu }) {
                 <input
                   type="text"
                   value={draftMenu.footerNote}
-                  onChange={(e) =>
-                    setDraftMenu((prev) => ({ ...prev, footerNote: e.target.value }))
-                  }
+                  onChange={(e) => updateIdentity({ footerNote: e.target.value })}
                   className="w-full rounded-xl border border-line bg-cream px-3 py-2 text-xs text-ink outline-none focus:border-terracotta"
                 />
               </div>
@@ -603,7 +335,7 @@ export default function AdminView({ menu, onSaveMenu }) {
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => handleMoveCategory(catIndex, -1)}
+                          onClick={() => reorderCategory(catIndex, -1)}
                           disabled={catIndex === 0}
                           title="Subir categoría"
                           className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-cream hover:text-ink disabled:opacity-30 cursor-pointer"
@@ -612,7 +344,7 @@ export default function AdminView({ menu, onSaveMenu }) {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleMoveCategory(catIndex, 1)}
+                          onClick={() => reorderCategory(catIndex, 1)}
                           disabled={catIndex === draftMenu.categories.length - 1}
                           title="Bajar categoría"
                           className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-cream hover:text-ink disabled:opacity-30 cursor-pointer"
@@ -698,7 +430,7 @@ export default function AdminView({ menu, onSaveMenu }) {
                                   {dish.name}
                                 </h4>
                                 <span className="shrink-0 text-xs font-semibold tabular-nums text-terracotta">
-                                  ${new Intl.NumberFormat('es-AR').format(Number(dish.price) || 0)}
+                                  {formatPrice(dish.price)}
                                 </span>
                               </div>
                               {dish.description && (
@@ -733,7 +465,7 @@ export default function AdminView({ menu, onSaveMenu }) {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeleteDish(cat.id, dish.id)}
+                                onClick={() => removeDish(cat.id, dish.id)}
                                 className="text-[11px] text-muted hover:text-red-700 transition-colors cursor-pointer"
                               >
                                 Eliminar
